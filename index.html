@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALGO-SPACE: Hyper-Responsive Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-cyan: #00f2ff;
+            --neon-pink: #ff00ea;
+            --bg-dark: #0a0a0a;
+        }
+        
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background-color: #000; 
+            color: #f8fafc; 
+            margin: 0; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-y: auto; /* Memungkinkan scroll global jika layar sangat kecil */
+        }
+
+        .pixel-font { font-family: 'Press Start 2P', cursive; }
+
+        /* Full Responsive Console Container */
+        .console-wrapper {
+            width: 95%;
+            max-width: 800px;
+            background: #1a1a1a;
+            border-radius: 30px;
+            border: 6px solid #333;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            margin: 20px auto;
+        }
+
+        /* Responsive Screen Area */
+        .digital-screen {
+            background: #050510;
+            border: 4px solid #111;
+            border-radius: 15px;
+            min-height: 400px; /* Tinggi fleksibel */
+            max-height: 70vh;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* Overlay scanline tetap di sini */
+            box-shadow: inset 0 0 30px rgba(0,242,255,0.05);
+        }
+
+        /* Scrollable Content Inside Screen */
+        .screen-content {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 20px;
+            padding-top: 60px; /* Ruang untuk HUD */
+            scrollbar-width: thin;
+            scrollbar-color: #333 transparent;
+        }
+
+        .screen-overlay {
+            pointer-events: none;
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.05) 50%);
+            background-size: 100% 4px;
+            z-index: 50;
+        }
+
+        /* UI Blocks */
+        .block-card {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid #222;
+            padding: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: 0.2s;
+            line-height: 1.4;
+        }
+        .block-card:hover { border-color: #444; background: rgba(255,255,255,0.08); }
+        .block-active { border-color: var(--neon-cyan); background: rgba(0,242,255,0.1); color: var(--neon-cyan); font-weight: bold; }
+
+        /* Animation */
+        #rocket { transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.8s; }
+        .launching { transform: translateY(-300px) scale(0.2); opacity: 0; }
+        
+        .shake-screen { animation: shakeEffect 0.3s infinite; }
+        @keyframes shakeEffect { 0%, 100% { transform: translate(0,0); } 25% { transform: translate(-4px, 4px); } 75% { transform: translate(4px, -4px); } }
+
+        /* Controls (Buttons) */
+        .console-buttons {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 10px 5px 10px;
+            gap: 10px;
+        }
+
+        .action-group { display: flex; gap: 15px; }
+        .btn-game {
+            width: 60px; height: 60px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; font-weight: 900; cursor: pointer;
+            transition: 0.1s;
+            user-select: none;
+        }
+        .btn-confirm { background: var(--neon-pink); box-shadow: 0 5px 0 #900085; color: white; }
+        .btn-reset { background: var(--neon-cyan); box-shadow: 0 5px 0 #008fa6; color: #000; }
+        .btn-game:active { transform: translateY(4px); box-shadow: 0 1px 0 #000; }
+
+        .d-pad-simple { display: flex; gap: 5px; }
+        .arrow-key { width: 35px; height: 35px; background: #111; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 10px; border: 1px solid #333; }
+    </style>
+</head>
+<body>
+
+    <div class="console-wrapper">
+        <div class="digital-screen" id="screen-container">
+            <div class="screen-overlay"></div>
+            
+            <!-- POWER ON OVERLAY (Harus diklik agar audio jalan) -->
+            <div id="boot-overlay" class="absolute inset-0 bg-black z-[100] flex flex-col items-center justify-center p-10 text-center">
+                <div class="text-sky-400 text-7xl mb-6">🚀</div>
+                <h2 class="pixel-font text-[10px] text-white leading-loose mb-10">ALGO-SPACE <br> V.2.0 READY</h2>
+                <button onclick="powerOn()" class="bg-sky-500 hover:bg-sky-400 px-10 py-5 rounded-2xl font-black text-black text-lg flex items-center gap-4 shadow-2xl active:scale-95 transition-all">
+                   🔴 START SYSTEM
+                </button>
+                <p class="text-[8px] text-slate-600 mt-8 pixel-font uppercase">MENGAKTIFKAN AUDIO & VISUAL</p>
+            </div>
+
+            <!-- HUD (Top Bar) -->
+            <div id="hud" class="hidden absolute top-0 left-0 right-0 bg-[#050510]/95 backdrop-blur-md p-3 flex justify-between items-center z-40 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <span class="pixel-font text-[8px] text-sky-400">LVL</span>
+                    <span id="lvl-num" class="font-black text-sm">01</span>
+                </div>
+                <div class="flex-grow max-w-[150px] mx-4">
+                    <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="energy-bar" class="h-full bg-sky-400 transition-all duration-1000 w-full"></div>
+                    </div>
+                </div>
+                <div class="pixel-font text-[8px] text-yellow-400" id="score-val">SCORE: 0000</div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div id="content-area" class="screen-content hidden">
+                <!-- Konten dinamis masuk ke sini -->
+            </div>
+        </div>
+
+        <!-- Controller Section -->
+        <div class="console-buttons">
+            <div class="d-pad-simple">
+                <div class="arrow-key">▲</div>
+                <div class="arrow-key">◀</div>
+                <div class="arrow-key">▼</div>
+                <div class="arrow-key">▶</div>
+            </div>
+
+            <div class="flex flex-col items-center">
+                <div class="w-12 h-2 bg-slate-800 rounded-full mb-1"></div>
+                <span class="text-[6px] pixel-font text-slate-600 uppercase">Select</span>
+            </div>
+
+            <div class="action-group">
+                <div class="flex flex-col items-center gap-1">
+                    <div onclick="resetCurrentLevel()" class="btn-game btn-reset pixel-font text-xs">B</div>
+                    <span class="text-[8px] font-black text-slate-500">RESET</span>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <div onclick="handleAButton()" class="btn-game btn-confirm pixel-font text-xs">A</div>
+                    <span class="text-[8px] font-black text-slate-500">CONFIRM</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA MISI (Unit 7: Algoritma & Pemrograman) ---
+        const levels = [
+            { id: 1, title: "SEQUENCE", q: "Urutkan algoritma menyeduh kopi!", opts: ["Siapkan cangkir", "Seduh air panas", "Aduk merata", "Kopi siap"], ans: [0, 1, 2, 3] },
+            { id: 2, title: "SYMBOL", q: "Urutan simbol Flowchart: Mulai -> Input -> Selesai", opts: ["Oval (Terminator)", "Jajargenjang (Input)", "Oval (Terminator)"], ans: [0, 1, 2] },
+            { id: 3, title: "VARIABLE", q: "Isi variabel 'Umur' dengan angka 14!", opts: ["Mulai Program", "Umur = 14", "Simpan"], ans: [0, 1, 2] },
+            { id: 4, title: "IF_ELSE", q: "Jika (Nilai > 75) Maka (Lulus), Selain itu (Gagal)", opts: ["IF Nilai > 75", "LULUS", "ELSE", "GAGAL"], ans: [0, 1, 2, 3] },
+            { id: 5, title: "LOOPING", q: "Robot lari 3x (Loop i=1 sampai 3)", opts: ["Start Loop 1-3", "Robot Lari", "End Loop"], ans: [0, 1, 2] },
+            { id: 6, title: "PSEUDOCODE", q: "Struktur: Baca Alas, Tinggi -> Hitung -> Output", opts: ["INPUT A, T", "Luas = 0.5*A*T", "OUTPUT Luas"], ans: [0, 1, 2] },
+            { id: 7, title: "DATA_TYPE", q: "Urutkan: Variabel Angka -> Variabel Teks", opts: ["Skor = 100", "Nama = 'Budi'"], ans: [0, 1] },
+            { id: 8, title: "LOGIC_AND", q: "Cek: (Lulus Tes) DAN (Bayar Kursus)", opts: ["Input Data", "IF Lulus AND Bayar", "Mulai Kursus"], ans: [0, 1, 2] },
+            { id: 9, title: "BUG_FINDER", q: "Urutan memperbaiki kesalahan kode (Bug)?", opts: ["Cek Error", "Tulis Solusi", "Jalankan Ulang"], ans: [0, 1, 2] },
+            { id: 10, title: "FINAL_BOSS", q: "Logika Robot: Maju -> Cek Jalan -> Belok", opts: ["Maju 1 Langkah", "Cek Jalan Buntu?", "Belok Kanan"], ans: [0, 1, 2] }
+        ];
+
+        let state = "BOOT";
+        let curLv = 0;
+        let score = 0;
+        let selected = [];
+        let timer = 20;
+        let timerInterval;
+        let audioCtx, masterGain;
+
+        // --- AUDIO ENGINE ---
+        function initAudio() {
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                masterGain = audioCtx.createGain();
+                masterGain.connect(audioCtx.destination);
+                masterGain.gain.value = 0.15;
+                
+                // Thrilling Background Pulse
+                setInterval(() => {
+                    if(state === "PLAYING") playSynth(90 + (curLv * 8), 'sawtooth', 0.5);
+                }, 700);
+            } catch(e) { console.error("Audio failed to start", e); }
+        }
+
+        function playSynth(freq, type, dur) {
+            if(!audioCtx || audioCtx.state === 'suspended') audioCtx?.resume();
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.connect(g);
+            g.connect(masterGain);
+            g.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+            osc.start();
+            osc.stop(audioCtx.currentTime + dur);
+        }
+
+        // --- GAME CONTROLS ---
+        function powerOn() {
+            initAudio();
+            state = "START";
+            document.getElementById('boot-overlay').style.display = 'none';
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('content-area').classList.remove('hidden');
+            renderStart();
+            playSynth(500, 'square', 0.3);
+        }
+
+        function renderStart() {
+            const content = document.getElementById('content-area');
+            content.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-full text-center space-y-8 py-10">
+                    <div class="text-8xl animate-bounce">🛰️</div>
+                    <h1 class="pixel-font text-sky-400 text-xs">ALGO-SPACE <br> ONLINE</h1>
+                    <p class="text-xs text-slate-500 font-bold leading-relaxed px-4">Selesaikan 10 misi logika untuk menyelamatkan data galaksi!</p>
+                    <div class="pixel-font text-[8px] text-white animate-pulse mt-10">TEKAN 'A' UNTUK MULAI</div>
+                </div>
+            `;
+        }
+
+        function handleAButton() {
+            if(state === "START" || state === "LOSE") {
+                curLv = 0; score = 0;
+                startLevel();
+            } else if(state === "PLAYING") {
+                checkAnswer();
+            } else if(state === "SUCCESS") {
+                curLv++;
+                if(curLv < levels.length) startLevel();
+                else finishGame();
+            }
+        }
+
+        function startLevel() {
+            state = "PLAYING";
+            selected = [];
+            timer = 20;
+            renderLevel();
+            startTimer();
+            playSynth(440, 'square', 0.1);
+        }
+
+        function renderLevel() {
+            const lv = levels[curLv];
+            const content = document.getElementById('content-area');
+            document.getElementById('lvl-num').innerText = String(lv.id).padStart(2, '0');
+            document.getElementById('score-val').innerText = `SCORE: ${String(score).padStart(4, '0')}`;
+            
+            const shuffled = lv.opts.map((o, i) => ({t: o, id: i})).sort(() => Math.random() - 0.5);
+
+            content.innerHTML = `
+                <div class="space-y-6">
+                    <div class="bg-indigo-950/40 p-4 rounded-xl border border-indigo-500/20">
+                        <div class="pixel-font text-[7px] text-magenta-400 mb-2 uppercase"> MISSION: ${lv.title} </div>
+                        <p class="text-md font-black text-white leading-tight">${lv.q}</p>
+                    </div>
+                    
+                    <div class="space-y-2">
+                        ${shuffled.map(item => `
+                            <div class="block-card" id="blk-${item.id}" onclick="toggleBlock(${item.id})">
+                                <div class="w-8 h-8 bg-slate-800 rounded border border-slate-600 flex items-center justify-center pixel-font text-[10px] text-sky-400">?</div>
+                                <span>${item.t}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="bg-black/60 rounded-3xl h-32 flex flex-col items-center justify-center border-2 border-slate-900 overflow-hidden relative">
+                        <div id="alien-sprite" class="absolute top-2 text-4xl opacity-0">👾</div>
+                        <div id="rocket" class="text-6xl">🚀</div>
+                        <div class="absolute bottom-0 w-full bg-slate-900/50 py-1 text-center text-[6px] pixel-font text-slate-600 tracking-widest">PAD-8 ACTIVE</div>
+                    </div>
+                </div>
+            `;
+            // Scroll ke atas setiap level baru
+            document.getElementById('content-area').scrollTop = 0;
+        }
+
+        window.toggleBlock = function(id) {
+            if(state !== "PLAYING") return;
+            const idx = selected.indexOf(id);
+            const el = document.getElementById(`blk-${id}`);
+            
+            if(idx > -1) {
+                selected.splice(idx, 1);
+                el.classList.remove('block-active');
+                el.querySelector('div').innerText = "?";
+            } else {
+                selected.push(id);
+                el.classList.add('block-active');
+                el.querySelector('div').innerText = selected.length;
+            }
+            playSynth(300, 'sine', 0.05);
+        };
+
+        function checkAnswer() {
+            const lv = levels[curLv];
+            const isCorrect = selected.length === lv.ans.length && selected.every((v, i) => v === lv.ans[i]);
+            
+            clearInterval(timerInterval);
+            if(isCorrect) {
+                state = "SUCCESS";
+                score += (timer * 50) + 500;
+                document.getElementById('rocket').classList.add('launching');
+                playSynth(800, 'square', 0.6);
+                
+                setTimeout(() => {
+                    const content = document.getElementById('content-area');
+                    content.innerHTML = `
+                        <div class="flex flex-col items-center justify-center h-full text-center space-y-6 py-10 animate-bounce">
+                            <div class="text-7xl">🔋</div>
+                            <h2 class="pixel-font text-green-400 text-sm uppercase">DATA TERKIRIM</h2>
+                            <p class="text-[10px] text-slate-500 font-bold italic px-6">Bahan bakar terisi penuh. Roket meluncur ke koordinat berikutnya!</p>
+                            <div class="pixel-font text-[8px] text-white mt-10">TEKAN 'A' LANJUT</div>
+                        </div>
+                    `;
+                }, 1000);
+            } else {
+                triggerGameOver();
+            }
+        }
+
+        function triggerGameOver() {
+            state = "LOSE";
+            document.getElementById('screen-container').classList.add('shake-screen');
+            document.getElementById('alien-sprite').style.opacity = "1";
+            playSynth(50, 'sawtooth', 1.5);
+            
+            setTimeout(() => {
+                document.getElementById('screen-container').classList.remove('shake-screen');
+                const content = document.getElementById('content-area');
+                content.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-full text-center space-y-6 py-10">
+                        <div class="text-8xl">💥</div>
+                        <h2 class="pixel-font text-red-500 text-sm uppercase">MISI GAGAL</h2>
+                        <p class="text-xs text-slate-500 leading-relaxed font-bold px-4 uppercase tracking-tighter">Alien menghancurkan pertahanan sistem!</p>
+                        <div class="pixel-font text-[8px] text-white mt-10">TEKAN 'A' COBA LAGI</div>
+                    </div>
+                `;
+            }, 800);
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timer--;
+                const bar = document.getElementById('energy-bar');
+                bar.style.width = (timer / 20 * 100) + "%";
+                
+                if(timer <= 5) {
+                    bar.style.background = "#ff00ea";
+                    playSynth(150, 'square', 0.1);
+                } else {
+                    bar.style.background = "var(--neon-cyan)";
+                }
+                
+                if(timer <= 0) {
+                    clearInterval(timerInterval);
+                    triggerGameOver();
+                }
+            }, 1000);
+        }
+
+        window.resetCurrentLevel = function() {
+            if(state === "PLAYING") {
+                selected = [];
+                document.querySelectorAll('.block-card').forEach(b => {
+                    b.classList.remove('block-active');
+                    b.querySelector('div').innerText = "?";
+                });
+                playSynth(200, 'sine', 0.1);
+            }
+        };
+
+        function finishGame() {
+            state = "LOSE"; // Memungkinkan reset lewat tombol A
+            const content = document.getElementById('content-area');
+            content.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-full text-center space-y-8 py-10">
+                    <div class="text-8xl">👑</div>
+                    <h2 class="pixel-font text-yellow-400 text-sm uppercase">ALGO MASTER</h2>
+                    <div class="bg-sky-500/10 p-6 rounded-2xl border border-sky-500/20">
+                        <p class="text-xs font-black text-white">SKOR AKHIR: ${score}</p>
+                    </div>
+                    <div class="pixel-font text-[8px] text-white mt-10">TEKAN 'A' UNTUK MAIN LAGI</div>
+                </div>
+            `;
+            playSynth(900, 'square', 1);
+        }
+    </script>
+</body>
+</html>
